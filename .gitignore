@@ -1,0 +1,15 @@
+# Large or third-party inputs: see README setup steps
+sab/
+data/
+artifacts/
+
+# Run logs hold local paths and progress bars
+results/*.log
+
+# Drafts kept out of the repo
+linkedin-post.md
+
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store

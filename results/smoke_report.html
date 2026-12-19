@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF-DETR vs YOLO11 vs YOLO26 on Apple silicon CPU</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root { background: var(--page); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; padding: 32px 24px 48px; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--text-secondary); margin: 0 0 16px; }
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin: 0 0 16px; color: var(--text-secondary); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 16px; height: 2px; border-radius: 1px; position: relative; display: inline-block; }
+  .legend i::after { content: ""; position: absolute; left: 4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: inherit; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 16px 8px; }
+  .panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .axis-title { fill: var(--text-secondary); font-size: 11px; }
+  .end-label { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+  .size-label { fill: var(--text-secondary); font-size: 10px; }
+  .hit { fill: transparent; cursor: pointer; }
+  .tooltip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); opacity: 0; transition: opacity 120ms; white-space: nowrap; z-index: 10; }
+  .tooltip b { font-weight: 600; }
+  .tooltip .k { color: var(--text-secondary); }
+  .tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  h3 { font-size: 15px; font-weight: 600; margin: 32px 0 8px; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  td .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+  .note { color: var(--text-secondary); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>RF-DETR vs YOLO11 vs YOLO26 on Apple silicon CPU</h1>
+  <p class="subtitle">COCO val2017, 50 images · batch 1 · median time of the graph call only (pre- and postprocessing excluded) · CPU · Apple M5</p>
+  <div class="legend" id="legend"></div>
+  <div class="panels" id="panels"></div>
+  <h3>All rows</h3>
+  <table id="table"></table>
+  <p class="note">Up and to the left is better: higher accuracy at lower latency. Measured with Roboflow's Single Artifact Benchmarking (SAB); the same ONNX file gives both the accuracy and the latency of a row.</p>
+</div>
+<div class="tooltip" id="tooltip"></div>
+</div>
+<script>
+const DATA = {"rows": [{"label": "RF-DETR-N", "family": "RF-DETR", "size": "N", "runtime": "onnxruntime", "precision": "fp32", "ap": 53.90503161214216, "ap50": 70.71335784625144, "ap75": 59.87653297763257, "ap_small": 25.745828025465123, "ap_medium": 71.96343884515015, "ap_large": 79.59412339488412, "latency_median": 43.592729, "latency_p90": 51.0982702, "latency_p99": 54.99838842, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "RF-DETR-S", "family": "RF-DETR", "size": "S", "runtime": "onnxruntime", "precision": "fp32", "ap": 58.28478627616314, "ap50": 75.96934502706858, "ap75": 61.84556339344924, "ap_small": 35.23341450589787, "ap_medium": 73.2222156159273, "ap_large": 82.98684745071056, "latency_median": 86.04875000000001, "latency_p90": 98.9515042, "latency_p99": 117.81084791, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "RF-DETR-M", "family": "RF-DETR", "size": "M", "runtime": "onnxruntime", "precision": "fp32", "ap": 57.1301642009068, "ap50": 73.96483200459404, "ap75": 62.47098965152909, "ap_small": 33.32225547932612, "ap_medium": 75.60207192123683, "ap_large": 80.1186169437261, "latency_median": 107.5078125, "latency_p90": 122.6409036, "latency_p99": 140.70150650999997, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO11-N", "family": "YOLO11", "size": "N", "runtime": "onnxruntime", "precision": "fp32", "ap": 47.27735428705372, "ap50": 62.77691531328471, "ap75": 52.9588323142009, "ap_small": 21.30896103408257, "ap_medium": 64.09413008301648, "ap_large": 73.18163289818158, "latency_median": 19.7354585, "latency_p90": 24.116958, "latency_p99": 28.380271009999998, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO11-S", "family": "YOLO11", "size": "S", "runtime": "onnxruntime", "precision": "fp32", "ap": 53.13371314941301, "ap50": 65.0398590919712, "ap75": 59.031104047262005, "ap_small": 27.839358948828714, "ap_medium": 70.6686902900149, "ap_large": 74.77355657140022, "latency_median": 38.5556455, "latency_p90": 51.069278600000004, "latency_p99": 73.05675208999997, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO11-M", "family": "YOLO11", "size": "M", "runtime": "onnxruntime", "precision": "fp32", "ap": 55.039354939997494, "ap50": 68.39940968074545, "ap75": 59.59282431100783, "ap_small": 32.61394535772779, "ap_medium": 73.14214376803375, "ap_large": 71.08645184715618, "latency_median": 97.87983299999999, "latency_p90": 110.9201372, "latency_p99": 116.92205816999999, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO26-N", "family": "YOLO26", "size": "N", "runtime": "onnxruntime", "precision": "fp32", "ap": 47.34229050219419, "ap50": 61.08904321541385, "ap75": 51.17699146024689, "ap_small": 25.811176806204838, "ap_medium": 65.12983882422031, "ap_large": 73.02489712726867, "latency_median": 16.1463125, "latency_p90": 19.0928462, "latency_p99": 22.69383058, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO26-S", "family": "YOLO26", "size": "S", "runtime": "onnxruntime", "precision": "fp32", "ap": 54.18213457371181, "ap50": 67.96764506858636, "ap75": 59.951335604444964, "ap_small": 31.14673986901636, "ap_medium": 74.73664202099283, "ap_large": 76.52311033953616, "latency_median": 36.2985835, "latency_p90": 43.2869581, "latency_p99": 63.235733409999945, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "YOLO26-M", "family": "YOLO26", "size": "M", "runtime": "onnxruntime", "precision": "fp32", "ap": 59.11400788641927, "ap50": 74.81728517846332, "ap75": 63.87709622968462, "ap_small": 38.30384585153146, "ap_medium": 73.92542344897738, "ap_large": 80.10017120029264, "latency_median": 92.4346255, "latency_p90": 97.9545917, "latency_p99": 110.99006249999998, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 onnxruntime 1.30.0"}, {"label": "RF-DETR-N", "family": "RF-DETR", "size": "N", "runtime": "openvino", "precision": "fp16", "ap": 4.998665088159415, "ap50": 11.008810555050811, "ap75": 3.8922939913038928, "ap_small": 5.149813519834967, "ap_medium": 8.995073787509552, "ap_large": 2.1364120179221824, "latency_median": 49.664146, "latency_p90": 59.7400294, "latency_p99": 84.73856107999998, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "RF-DETR-S", "family": "RF-DETR", "size": "S", "runtime": "openvino", "precision": "fp16", "ap": 10.001225544704676, "ap50": 20.851617455314106, "ap75": 8.475075416445979, "ap_small": 11.319260141751512, "ap_medium": 12.705849162829288, "ap_large": 5.12757736133177, "latency_median": 76.3972915, "latency_p90": 78.9968756, "latency_p99": 83.18387125000001, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "RF-DETR-M", "family": "RF-DETR", "size": "M", "runtime": "openvino", "precision": "fp16", "ap": 10.862470962120252, "ap50": 21.429368196629273, "ap75": 7.758345001300277, "ap_small": 11.04560012761644, "ap_medium": 16.13170980950133, "ap_large": 5.954988890962937, "latency_median": 91.04487549999999, "latency_p90": 97.3561375, "latency_p99": 102.56202357999999, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-N", "family": "YOLO11", "size": "N", "runtime": "openvino", "precision": "fp16", "ap": 29.105531265153978, "ap50": 37.30204125350911, "ap75": 31.507990150650443, "ap_small": 15.669479580496231, "ap_medium": 55.90852381286086, "ap_large": 43.07331980616669, "latency_median": 16.6761875, "latency_p90": 19.3668625, "latency_p99": 20.28139567, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-S", "family": "YOLO11", "size": "S", "runtime": "openvino", "precision": "fp16", "ap": 33.85960970749826, "ap50": 38.89482475519232, "ap75": 37.05213150119509, "ap_small": 21.501930375147506, "ap_medium": 57.70886001025164, "ap_large": 47.43785399299645, "latency_median": 31.593583000000002, "latency_p90": 35.078133300000005, "latency_p99": 45.602330909999985, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-M", "family": "YOLO11", "size": "M", "runtime": "openvino", "precision": "fp16", "ap": 34.249210882666354, "ap50": 39.43558129038339, "ap75": 36.89033321776651, "ap_small": 25.491873983443895, "ap_medium": 56.24092205568873, "ap_large": 46.16785168772621, "latency_median": 65.69550050000001, "latency_p90": 68.7424548, "latency_p99": 71.79565517, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-N", "family": "YOLO26", "size": "N", "runtime": "openvino", "precision": "fp16", "ap": 47.322705342431206, "ap50": 61.01304631372009, "ap75": 51.670734790823836, "ap_small": 25.789577485481264, "ap_medium": 64.93848166825636, "ap_large": 73.2675877475342, "latency_median": 16.778063000000003, "latency_p90": 19.5634128, "latency_p99": 21.54483351, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-S", "family": "YOLO26", "size": "S", "runtime": "openvino", "precision": "fp16", "ap": 54.31151822240028, "ap50": 68.14105248574708, "ap75": 60.23716431033594, "ap_small": 31.093394567453558, "ap_medium": 74.38723820559457, "ap_large": 76.56285851635833, "latency_median": 28.826021, "latency_p90": 33.081287499999995, "latency_p99": 34.27893217, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-M", "family": "YOLO26", "size": "M", "runtime": "openvino", "precision": "fp16", "ap": 59.202256976913795, "ap50": 74.98664937127451, "ap75": 64.02196697642248, "ap_small": 38.006091476455005, "ap_medium": 74.00989107132708, "ap_large": 81.3843935336814, "latency_median": 67.03595849999999, "latency_p90": 72.73415, "latency_p99": 85.64109875, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "RF-DETR-N", "family": "RF-DETR", "size": "N", "runtime": "openvino", "precision": "fp32", "ap": 53.9078717158838, "ap50": 70.71311548149052, "ap75": 59.87499965526389, "ap_small": 25.74959895853993, "ap_medium": 71.96343667330886, "ap_large": 79.59412339488412, "latency_median": 81.40243749999999, "latency_p90": 103.45580029999999, "latency_p99": 117.17926732999996, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "RF-DETR-S", "family": "RF-DETR", "size": "S", "runtime": "openvino", "precision": "fp32", "ap": 58.28481305888572, "ap50": 75.96934785071002, "ap75": 61.84556519881737, "ap_small": 35.23341450589787, "ap_medium": 73.2221527275184, "ap_large": 82.986910426933, "latency_median": 120.9181035, "latency_p90": 131.426559, "latency_p99": 136.46602567, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "RF-DETR-M", "family": "RF-DETR", "size": "M", "runtime": "openvino", "precision": "fp32", "ap": 57.125049857152355, "ap50": 73.96392621861949, "ap75": 62.46929772007077, "ap_small": 33.32225547932612, "ap_medium": 75.60207192123683, "ap_large": 80.10383443890262, "latency_median": 153.9719585, "latency_p90": 160.2956125, "latency_p99": 185.58980191999999, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-N", "family": "YOLO11", "size": "N", "runtime": "openvino", "precision": "fp32", "ap": 32.238507305217425, "ap50": 41.671576332357525, "ap75": 35.47249314723784, "ap_small": 15.903119179331046, "ap_medium": 56.28358575327289, "ap_large": 47.355326976684815, "latency_median": 24.4183125, "latency_p90": 26.3020375, "latency_p99": 27.87190192, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-S", "family": "YOLO11", "size": "S", "runtime": "openvino", "precision": "fp32", "ap": 36.574021124481, "ap50": 42.384506450742975, "ap75": 40.27533447088673, "ap_small": 21.62264298117141, "ap_medium": 58.67691603987074, "ap_large": 50.38439690360068, "latency_median": 47.81675, "latency_p90": 50.871825, "latency_p99": 215.1808366599994, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO11-M", "family": "YOLO11", "size": "M", "runtime": "openvino", "precision": "fp32", "ap": 37.075093747245866, "ap50": 43.05908990172236, "ap75": 40.40322279316658, "ap_small": 25.3637112168618, "ap_medium": 56.64499981452364, "ap_large": 49.277156980772865, "latency_median": 119.533458, "latency_p90": 127.36306280000001, "latency_p99": 134.85345166, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-N", "family": "YOLO26", "size": "N", "runtime": "openvino", "precision": "fp32", "ap": 47.34229050219419, "ap50": 61.08904321541385, "ap75": 51.17699146024689, "ap_small": 25.811176806204838, "ap_medium": 65.12983882422031, "ap_large": 73.02489712726867, "latency_median": 23.789625, "latency_p90": 25.205836899999998, "latency_p99": 29.328980339999994, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-S", "family": "YOLO26", "size": "S", "runtime": "openvino", "precision": "fp32", "ap": 54.18213457371181, "ap50": 67.96764506858636, "ap75": 59.951335604444964, "ap_small": 31.14673986901636, "ap_medium": 74.73664202099283, "ap_large": 76.52311033953616, "latency_median": 45.851375000000004, "latency_p90": 47.6910797, "latency_p99": 48.79842, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}, {"label": "YOLO26-M", "family": "YOLO26", "size": "M", "runtime": "openvino", "precision": "fp32", "ap": 59.11400788641927, "ap50": 74.81728517846332, "ap75": 63.87709622968462, "ap_small": 38.30384585153146, "ap_medium": 73.92542344897738, "ap_large": 80.10017120029264, "latency_median": 120.5617085, "latency_p90": 139.3098291, "latency_p99": 150.47301108, "images": 50, "throttled": false, "host": "Apple M5 \u00b7 Darwin 27.0.0 \u00b7 openvino 2026.4.0"}], "panels": [{"runtime": "onnxruntime", "precision": "fp32", "title": "ONNX Runtime \u00b7 fp32"}, {"runtime": "openvino", "precision": "fp32", "title": "OpenVINO \u00b7 fp32"}, {"runtime": "openvino", "precision": "fp16", "title": "OpenVINO \u00b7 fp16"}], "families": ["RF-DETR", "YOLO11", "YOLO26"], "xTicks": [0, 50, 100, 150], "yTicks": [0, 20, 40, 60]};
+const NS = "http://www.w3.org/2000/svg";
+const color = family => `var(--series-${DATA.families.indexOf(family) + 1})`;
+const W = 560, H = 360, M = { top: 16, right: 84, bottom: 44, left: 48 };
+const xMax = DATA.xTicks[DATA.xTicks.length - 1], yMin = DATA.yTicks[0], yMax = DATA.yTicks[DATA.yTicks.length - 1];
+const sx = v => M.left + (v / xMax) * (W - M.left - M.right);
+const sy = v => H - M.bottom - ((v - yMin) / (yMax - yMin)) * (H - M.top - M.bottom);
+const el = (name, attrs, parent) => { const node = document.createElementNS(NS, name); for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v); parent && parent.appendChild(node); return node; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const runtimeName = r => ({ onnxruntime: "ONNX Runtime", openvino: "OpenVINO" }[r] || r);
+const throttled = t => t === null ? "unknown" : (t ? "yes" : "no");
+
+document.getElementById("legend").innerHTML = DATA.families.map(f => `<span><i style="background:${color(f)}"></i>${esc(f)}</span>`).join("");
+
+const tip = document.getElementById("tooltip");
+function showTip(row, event) {
+  tip.innerHTML = `<b><i style="background:${color(row.family)}"></i>${esc(row.label)}</b> · ${esc(runtimeName(row.runtime))} ${esc(row.precision)}<br>`
+    + `<span class="k">COCO AP50:95</span> ${row.ap.toFixed(1)} &nbsp; <span class="k">AP50</span> ${row.ap50.toFixed(1)}<br>`
+    + `<span class="k">Median</span> ${row.latency_median.toFixed(2)} ms &nbsp; <span class="k">p90</span> ${row.latency_p90.toFixed(2)} ms<br>`
+    + `<span class="k">Images</span> ${row.images} &nbsp; <span class="k">Throttled</span> ${throttled(row.throttled)}`;
+  tip.style.opacity = 1;
+  moveTip(event);
+}
+function moveTip(event) {
+  const pad = 14, rect = tip.getBoundingClientRect();
+  let x = event.clientX + pad, y = event.clientY + pad;
+  if (x + rect.width > innerWidth - 8) x = event.clientX - rect.width - pad;
+  if (y + rect.height > innerHeight - 8) y = event.clientY - rect.height - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+const panels = document.getElementById("panels");
+for (const panel of DATA.panels) {
+  const box = document.createElement("div");
+  box.className = "panel";
+  box.innerHTML = `<h2>${esc(panel.title)}</h2>`;
+  panels.appendChild(box);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${panel.title}: COCO AP against median latency` }, box);
+
+  for (const t of DATA.yTicks) {
+    el("line", { x1: M.left, x2: W - M.right, y1: sy(t), y2: sy(t), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    el("text", { x: M.left - 8, y: sy(t) + 4, "text-anchor": "end", class: "tick" }, svg).textContent = t;
+  }
+  el("line", { x1: M.left, x2: W - M.right, y1: H - M.bottom, y2: H - M.bottom, stroke: "var(--axis)", "stroke-width": 1 }, svg);
+  for (const t of DATA.xTicks) {
+    el("text", { x: sx(t), y: H - M.bottom + 16, "text-anchor": "middle", class: "tick" }, svg).textContent = t;
+  }
+  el("text", { x: (M.left + W - M.right) / 2, y: H - 6, "text-anchor": "middle", class: "axis-title" }, svg).textContent = "Median latency (ms)";
+  el("text", { x: -(M.top + (H - M.top - M.bottom) / 2), y: 12, transform: "rotate(-90)", "text-anchor": "middle", class: "axis-title" }, svg).textContent = "COCO AP50:95";
+
+  const rows = DATA.rows.filter(r => r.runtime === panel.runtime && r.precision === panel.precision);
+  const seriesList = DATA.families
+    .map(family => rows.filter(r => r.family === family).sort((a, b) => "NSM".indexOf(a.size) - "NSM".indexOf(b.size)))
+    .filter(series => series.length);
+
+  // Marks first: lines, then dots with a 2px surface ring.
+  for (const series of seriesList) {
+    el("polyline", { points: series.map(r => `${sx(r.latency_median)},${sy(r.ap)}`).join(" "), fill: "none", stroke: color(series[0].family), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  }
+  const obstacles = [];
+  for (const series of seriesList) {
+    for (const r of series) {
+      const cx = sx(r.latency_median), cy = sy(r.ap);
+      el("circle", { cx, cy, r: 5, fill: color(r.family), stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+      obstacles.push({ x0: cx - 7, x1: cx + 7, y0: cy - 7, y1: cy + 7 });
+    }
+  }
+
+  // Labels: try each candidate spot in order and take the first that hits no dot and no earlier label.
+  const boxOf = (text, size, x, y, anchor) => {
+    const w = text.length * size * 0.62, left = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+    return { x0: left - 2, x1: left + w + 2, y0: y - size, y1: y + 3 };
+  };
+  const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const placeLabel = (text, size, cls, spots) => {
+    const free = spots.find(([x, y, anchor]) => { const b = boxOf(text, size, x, y, anchor); return !obstacles.some(o => hits(o, b)); }) || spots[0];
+    const [x, y, anchor] = free;
+    obstacles.push(boxOf(text, size, x, y, anchor));
+    el("text", { x, y, "text-anchor": anchor, class: cls }, svg).textContent = text;
+  };
+  for (const series of seriesList) {
+    const last = series[series.length - 1], x = sx(last.latency_median), y = sy(last.ap);
+    placeLabel(last.family, 11, "end-label", [[x + 10, y + 4, "start"], [x + 10, y - 8, "start"], [x + 10, y + 16, "start"], [x, y - 12, "middle"], [x, y + 20, "middle"], [x - 10, y + 4, "end"]]);
+  }
+  for (const series of seriesList) {
+    for (const r of series) {
+      const x = sx(r.latency_median), y = sy(r.ap);
+      placeLabel(r.size, 10, "size-label", [[x, y - 10, "middle"], [x, y + 18, "middle"], [x - 9, y + 4, "end"], [x + 9, y + 4, "start"]]);
+    }
+  }
+  for (const r of rows) {
+    const hit = el("circle", { cx: sx(r.latency_median), cy: sy(r.ap), r: 12, class: "hit", tabindex: 0, "aria-label": `${r.label}: AP ${r.ap.toFixed(1)}, ${r.latency_median.toFixed(2)} ms` }, svg);
+    hit.addEventListener("mouseenter", e => showTip(r, e));
+    hit.addEventListener("mousemove", moveTip);
+    hit.addEventListener("mouseleave", hideTip);
+    hit.addEventListener("focus", () => { const b = hit.getBoundingClientRect(); showTip(r, { clientX: b.right, clientY: b.bottom }); });
+    hit.addEventListener("blur", hideTip);
+  }
+}
+
+const sorted = [...DATA.rows].sort((a, b) => a.runtime.localeCompare(b.runtime) || a.precision.localeCompare(b.precision) || a.latency_median - b.latency_median);
+document.getElementById("table").innerHTML =
+  "<thead><tr><th>Model</th><th>Runtime</th><th>Precision</th><th>COCO AP50:95</th><th>AP50</th><th>AP small</th><th>AP large</th><th>Median ms</th><th>p90 ms</th><th>Images</th><th>Throttled</th></tr></thead><tbody>"
+  + sorted.map(r => `<tr><td><span class="dot" style="background:${color(r.family)}"></span>${esc(r.label)}</td><td>${esc(runtimeName(r.runtime))}</td><td>${esc(r.precision)}</td>`
+    + `<td>${r.ap.toFixed(1)}</td><td>${r.ap50.toFixed(1)}</td><td>${r.ap_small.toFixed(1)}</td><td>${r.ap_large.toFixed(1)}</td>`
+    + `<td>${r.latency_median.toFixed(2)}</td><td>${r.latency_p90.toFixed(2)}</td><td>${r.images}</td><td>${throttled(r.throttled)}</td></tr>`).join("")
+  + "</tbody>";
+</script>
+</body>
+</html>
