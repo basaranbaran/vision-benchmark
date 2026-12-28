@@ -175,13 +175,40 @@ caffeinate -i uv run --project sab python latency.py --images=1000
 5. **Doğruluk Roboflow'un T4 tablosuyla örtüşüyor.** RF-DETR ve YOLO26 değerleri 0.1 puan içinde aynı. YOLO11 burada 1–2 puan yüksek; nedeni araştırılmadı.
 6. **RF-DETR'ın gecikmesi daha oynak.** Tur medyanları RF-DETR-S için 84–194 ms, YOLO26-S için 38–68 ms.
 
+### OpenVINO fp32 eki (28 Aralık 2026)
+
+RF-DETR ve YOLO26, OpenVINO fp32 ile de 5000 görselde ölçüldü.
+Ardından 18 satırın hepsinin gecikmesi tek bir dönüşümlü ölçümde yeniden alındı (satır başına 1000 görsel, adaptörde, ısıl yavaşlama yok).
+
+| Model | COCO AP50:95 (fp32) | ONNX Runtime fp32 (ms) | OpenVINO fp32 (ms) | OpenVINO fp16 (ms) |
+|:--|--:|--:|--:|--:|
+| RF-DETR-N | 48.4 | 44.3 | 67.4 | doğruluk çöküyor |
+| RF-DETR-S | 53.0 | 83.5 | 123.0 | doğruluk çöküyor |
+| RF-DETR-M | 54.8 | 115.4 | 159.6 | doğruluk çöküyor |
+| YOLO26-N | 40.3 | 16.0 | 19.5 | 15.1 |
+| YOLO26-S | 47.7 | 35.4 | 46.3 | 29.7 |
+| YOLO26-M | 52.5 | 101.6 | 124.3 | 67.5 |
+
+- fp32'de AP iki runtime'da aynı (0.1 puan içinde).
+- OpenVINO fp32, ONNX Runtime'dan yavaş: RF-DETR'da %38-52, YOLO26'da %22-31.
+- YOLO26'yı hızlandıran fp16. RF-DETR fp16'da doğruluğunu kaybediyor; bu yalnızca 50 görselle ölçüldü (aşağıdaki tablo).
+- Bu ölçümün süreleri 19 Aralık'takinden %5-17 düşük. Nedeni araştırılmadı. İki ölçümün sürelerini birbiriyle karşılaştırma.
+
+18 satırın tablosu: [results/openvino/mac_coco_summary.md](results/openvino/mac_coco_summary.md). Süreler `results/mac_latency_openvino.json` dosyasında.
+
+Bu tabloyu üretmek için gecikme dosyasını açıkça ver. Varsayılan `report.py` komutu 6 yeni satır için dönüşümlü olmayan gecikmeyi kullanır.
+
+```bash
+uv run --project sab python report.py --latency=results/mac_latency_openvino.json --out_dir=results/openvino
+```
+
 ### Runtime hataları (50 görsellik denemede bulundu)
 
 Bu satırlar tam ölçüme alınmadı. Kanıt `results/smoke.json` ve `results/smoke_summary.md` dosyalarında.
 
 | Satır | ONNX Runtime fp32 AP | Bozuk AP | Neden |
 |:--|--:|--:|:--|
-| RF-DETR-N/S/M, OpenVINO fp16 | 53.9 / 58.3 / 57.1 | 5.0 / 10.0 / 10.9 | fp16 sayısal taşma; model fp16'da çöküyor |
+| RF-DETR-N/S/M, OpenVINO fp16 | 53.9 / 58.3 / 57.1 | 5.0 / 10.0 / 10.9 | Araştırılmadı; aynı model OpenVINO fp32'de doğruluğunu koruyor |
 | YOLO11-N/S/M, OpenVINO fp32 ve fp16 | 47.3 / 53.1 / 55.0 | 29–37 | OpenVINO (ARM) gömülü NMS'i uygulamıyor; tek görselde 236 kopya kutu |
 
 YOLO26 ve RF-DETR'da NMS yok. Bu yüzden ikinci hata onları etkilemiyor.
