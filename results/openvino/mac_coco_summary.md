@@ -1,20 +1,23 @@
-| Model | Runtime | Precision | COCO AP50:95 | AP50 | AP_small | Median latency (ms) | p90 (ms) | Round medians (ms) | Throttled |
-|:--|:--|:--|--:|--:|--:|--:|--:|--:|:--|
-| YOLO26-N | ONNX Runtime | fp32 | 40.3 | 55.8 | 19.8 | 15.95 | 24.42 | 14.9–20.4 | no |
-| YOLO11-N | ONNX Runtime | fp32 | 38.4 | 53.7 | 20.2 | 18.67 | 26.06 | 16.7–23.3 | no |
-| YOLO26-S | ONNX Runtime | fp32 | 47.7 | 64.3 | 29.8 | 35.43 | 52.58 | 34.2–67.2 | no |
-| YOLO11-S | ONNX Runtime | fp32 | 45.7 | 62.1 | 28.7 | 37.43 | 52.86 | 35.3–53.0 | no |
-| RF-DETR-N | ONNX Runtime | fp32 | 48.4 | 67.5 | 25.3 | 44.27 | 64.47 | 41.4–53.2 | no |
-| RF-DETR-S | ONNX Runtime | fp32 | 53.0 | 72.1 | 31.8 | 83.47 | 119.05 | 76.1–132.0 | no |
-| YOLO26-M | ONNX Runtime | fp32 | 52.5 | 69.7 | 36.0 | 101.58 | 130.62 | 93.6–130.0 | no |
-| YOLO11-M | ONNX Runtime | fp32 | 50.4 | 66.9 | 32.8 | 102.14 | 137.16 | 94.2–132.9 | no |
-| RF-DETR-M | ONNX Runtime | fp32 | 54.8 | 73.6 | 36.0 | 115.44 | 177.57 | 103.1–174.4 | no |
-| YOLO26-N | OpenVINO | fp16 | 40.2 | 55.8 | 19.4 | 15.10 | 18.82 | 14.1–17.6 | no |
-| YOLO26-S | OpenVINO | fp16 | 47.7 | 64.3 | 29.8 | 29.68 | 36.61 | 28.5–35.4 | no |
-| YOLO26-M | OpenVINO | fp16 | 52.5 | 69.7 | 35.8 | 67.49 | 78.29 | 65.7–73.1 | no |
-| YOLO26-N | OpenVINO | fp32 | 40.3 | 55.8 | 19.8 | 19.47 | 24.63 | 18.6–24.2 | no |
-| YOLO26-S | OpenVINO | fp32 | 47.7 | 64.3 | 29.8 | 46.32 | 53.88 | 45.7–54.7 | no |
-| RF-DETR-N | OpenVINO | fp32 | 48.4 | 67.5 | 25.3 | 67.41 | 81.01 | 65.4–75.1 | no |
-| RF-DETR-S | OpenVINO | fp32 | 53.0 | 72.1 | 31.8 | 123.00 | 148.89 | 118.6–144.4 | no |
-| YOLO26-M | OpenVINO | fp32 | 52.5 | 69.7 | 36.0 | 124.34 | 147.12 | 119.0–136.1 | no |
-| RF-DETR-M | OpenVINO | fp32 | 54.8 | 73.6 | 36.0 | 159.59 | 188.52 | 154.0–186.5 | no |
+<table>
+<thead><tr><th align="left">Model</th><th align="left">Runtime</th><th align="left">Precision</th><th align="right">COCO AP50:95</th><th align="right">AP50</th><th align="right">AP_small</th><th align="right">Median latency (ms)</th><th align="right">p90 (ms)</th><th align="right">Round medians (ms)</th><th align="left">Throttled</th></tr></thead>
+<tbody>
+<tr><td nowrap>YOLO26-N</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">40.3</td><td nowrap align="right">55.8</td><td nowrap align="right">19.8</td><td nowrap align="right">15.95</td><td nowrap align="right">24.42</td><td nowrap align="right">14.9–20.4</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO11-N</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">38.4</td><td nowrap align="right">53.7</td><td nowrap align="right">20.2</td><td nowrap align="right">18.67</td><td nowrap align="right">26.06</td><td nowrap align="right">16.7–23.3</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-S</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">47.7</td><td nowrap align="right">64.3</td><td nowrap align="right">29.8</td><td nowrap align="right">35.43</td><td nowrap align="right">52.58</td><td nowrap align="right">34.2–67.2</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO11-S</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">45.7</td><td nowrap align="right">62.1</td><td nowrap align="right">28.7</td><td nowrap align="right">37.43</td><td nowrap align="right">52.86</td><td nowrap align="right">35.3–53.0</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-N</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">48.4</td><td nowrap align="right">67.5</td><td nowrap align="right">25.3</td><td nowrap align="right">44.27</td><td nowrap align="right">64.47</td><td nowrap align="right">41.4–53.2</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-S</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">53.0</td><td nowrap align="right">72.1</td><td nowrap align="right">31.8</td><td nowrap align="right">83.47</td><td nowrap align="right">119.05</td><td nowrap align="right">76.1–132.0</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-M</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">52.5</td><td nowrap align="right">69.7</td><td nowrap align="right">36.0</td><td nowrap align="right">101.58</td><td nowrap align="right">130.62</td><td nowrap align="right">93.6–130.0</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO11-M</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">50.4</td><td nowrap align="right">66.9</td><td nowrap align="right">32.8</td><td nowrap align="right">102.14</td><td nowrap align="right">137.16</td><td nowrap align="right">94.2–132.9</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-M</td><td nowrap>ONNX Runtime</td><td nowrap>fp32</td><td nowrap align="right">54.8</td><td nowrap align="right">73.6</td><td nowrap align="right">36.0</td><td nowrap align="right">115.44</td><td nowrap align="right">177.57</td><td nowrap align="right">103.1–174.4</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-N</td><td nowrap>OpenVINO</td><td nowrap>fp16</td><td nowrap align="right">40.2</td><td nowrap align="right">55.8</td><td nowrap align="right">19.4</td><td nowrap align="right">15.10</td><td nowrap align="right">18.82</td><td nowrap align="right">14.1–17.6</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-S</td><td nowrap>OpenVINO</td><td nowrap>fp16</td><td nowrap align="right">47.7</td><td nowrap align="right">64.3</td><td nowrap align="right">29.8</td><td nowrap align="right">29.68</td><td nowrap align="right">36.61</td><td nowrap align="right">28.5–35.4</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-M</td><td nowrap>OpenVINO</td><td nowrap>fp16</td><td nowrap align="right">52.5</td><td nowrap align="right">69.7</td><td nowrap align="right">35.8</td><td nowrap align="right">67.49</td><td nowrap align="right">78.29</td><td nowrap align="right">65.7–73.1</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-N</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">40.3</td><td nowrap align="right">55.8</td><td nowrap align="right">19.8</td><td nowrap align="right">19.47</td><td nowrap align="right">24.63</td><td nowrap align="right">18.6–24.2</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-S</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">47.7</td><td nowrap align="right">64.3</td><td nowrap align="right">29.8</td><td nowrap align="right">46.32</td><td nowrap align="right">53.88</td><td nowrap align="right">45.7–54.7</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-N</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">48.4</td><td nowrap align="right">67.5</td><td nowrap align="right">25.3</td><td nowrap align="right">67.41</td><td nowrap align="right">81.01</td><td nowrap align="right">65.4–75.1</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-S</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">53.0</td><td nowrap align="right">72.1</td><td nowrap align="right">31.8</td><td nowrap align="right">123.00</td><td nowrap align="right">148.89</td><td nowrap align="right">118.6–144.4</td><td nowrap>no</td></tr>
+<tr><td nowrap>YOLO26-M</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">52.5</td><td nowrap align="right">69.7</td><td nowrap align="right">36.0</td><td nowrap align="right">124.34</td><td nowrap align="right">147.12</td><td nowrap align="right">119.0–136.1</td><td nowrap>no</td></tr>
+<tr><td nowrap>RF-DETR-M</td><td nowrap>OpenVINO</td><td nowrap>fp32</td><td nowrap align="right">54.8</td><td nowrap align="right">73.6</td><td nowrap align="right">36.0</td><td nowrap align="right">159.59</td><td nowrap align="right">188.52</td><td nowrap align="right">154.0–186.5</td><td nowrap>no</td></tr>
+</tbody>
+</table>

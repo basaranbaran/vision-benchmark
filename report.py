@@ -135,16 +135,19 @@ def _spread_text(row: Row) -> str:
 
 
 def write_markdown(rows: list[Row], path: Path) -> None:
-    lines = [
-        "| Model | Runtime | Precision | COCO AP50:95 | AP50 | AP_small | Median latency (ms) | p90 (ms) | Round medians (ms) | Throttled |",
-        "|:--|:--|:--|--:|--:|--:|--:|--:|--:|:--|",
-    ]
+    """Write the table as HTML inside Markdown: a Markdown table lets GitHub break "RF-DETR-N" at the hyphen."""
+    text_columns = ("Model", "Runtime", "Precision")
+    number_columns = ("COCO AP50:95", "AP50", "AP_small", "Median latency (ms)", "p90 (ms)", "Round medians (ms)")
+    header = "".join(f'<th align="left">{name}</th>' for name in text_columns)
+    header += "".join(f'<th align="right">{name}</th>' for name in number_columns)
+    lines = ["<table>", f'<thead><tr>{header}<th align="left">Throttled</th></tr></thead>', "<tbody>"]
     for row in sorted(rows, key=lambda r: (r.runtime, r.precision, r.latency_median)):
-        lines.append(
-            f"| {row.label} | {RUNTIME_LABELS.get(row.runtime, row.runtime)} | {row.precision} | {row.ap:.1f} | {row.ap50:.1f} | "
-            f"{row.ap_small:.1f} | {row.latency_median:.2f} | {row.latency_p90:.2f} | {_spread_text(row)} | {_throttled_text(row.throttled)} |"
-        )
-    path.write_text("\n".join(lines) + "\n")
+        texts = (row.label, RUNTIME_LABELS.get(row.runtime, row.runtime), row.precision)
+        numbers = (f"{row.ap:.1f}", f"{row.ap50:.1f}", f"{row.ap_small:.1f}", f"{row.latency_median:.2f}", f"{row.latency_p90:.2f}", _spread_text(row))
+        cells = "".join(f"<td nowrap>{html.escape(value)}</td>" for value in texts)
+        cells += "".join(f'<td nowrap align="right">{value}</td>' for value in numbers)
+        lines.append(f"<tr>{cells}<td nowrap>{_throttled_text(row.throttled)}</td></tr>")
+    path.write_text("\n".join([*lines, "</tbody>", "</table>"]) + "\n")
 
 
 def write_html(rows: list[Row], path: Path) -> None:

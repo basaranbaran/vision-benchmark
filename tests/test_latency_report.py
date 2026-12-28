@@ -121,3 +121,12 @@ def test_axis_ticks_cover_the_data(low: float, high: float, expected: list[float
     ticks = report.nice_ticks(low, high)
     assert ticks == pytest.approx(expected)
     assert ticks[0] <= low and ticks[-1] >= high
+
+
+def test_summary_table_never_breaks_a_model_name(tmp_path: Path):
+    results = tmp_path / "coco.json"
+    save_results(str(results), [_full_row("rf-detr-nano.onnx", "onnxruntime", "fp32", 47.0)])
+    report.write_markdown(report.load_rows(results, allow_partial=False), tmp_path / "summary.md")
+    table = (tmp_path / "summary.md").read_text()
+    assert "<td nowrap>RF-DETR-N</td><td nowrap>ONNX Runtime</td>" in table
+    assert "\n\n" not in table  # a blank line would end the HTML block and break the table on GitHub
