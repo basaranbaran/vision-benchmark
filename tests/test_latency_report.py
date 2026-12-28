@@ -105,3 +105,19 @@ def test_report_ignores_interleaved_rows_measured_on_battery(tmp_path: Path):
     timed.write_text(json.dumps([interleaved]))
     [row] = report.load_rows(results, allow_partial=False, latency_path=timed)
     assert row.latency_median == 35.0 and row.latency_source == "full run"
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "expected"),
+    [
+        (0.0, 159.59, [0, 50, 100, 150, 200]),  # the last tick used to stop at 150, left of the data
+        (0.0, 125.54, [0, 50, 100, 150]),
+        (0.0, 150.0, [0, 50, 100, 150]),
+        (36.4, 54.8, [35, 40, 45, 50, 55]),
+        (0.0, 0.3, [0.0, 0.1, 0.2, 0.3]),
+    ],
+)
+def test_axis_ticks_cover_the_data(low: float, high: float, expected: list[float]):
+    ticks = report.nice_ticks(low, high)
+    assert ticks == pytest.approx(expected)
+    assert ticks[0] <= low and ticks[-1] >= high

@@ -121,13 +121,9 @@ def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
     raw_step = span / count
     magnitude = 10 ** math.floor(math.log10(raw_step))
     step = next(factor * magnitude for factor in (1, 2, 5, 10) if factor * magnitude >= raw_step)
-    start = math.floor(low / step) * step
-    ticks: list[float] = []
-    value = start
-    while value <= high + step * 0.5:
-        ticks.append(round(value, 10))
-        value += step
-    return ticks
+    first = math.floor(low / step + 1e-9)
+    last = math.ceil(high / step - 1e-9)
+    return [round(index * step, 10) for index in range(first, last + 1)]
 
 
 def _throttled_text(value: bool | None) -> str:
@@ -154,8 +150,8 @@ def write_markdown(rows: list[Row], path: Path) -> None:
 def write_html(rows: list[Row], path: Path) -> None:
     panels = [(runtime, precision) for runtime, precision in PANEL_ORDER if any(r.runtime == runtime and r.precision == precision for r in rows)]
     families = [family for family in FAMILY_ORDER if any(r.family == family for r in rows)]
-    x_ticks = nice_ticks(0.0, max(r.latency_median for r in rows) * 1.05)
-    y_ticks = nice_ticks(min(r.ap for r in rows) - 2.0, max(r.ap for r in rows) + 2.0)
+    x_ticks = nice_ticks(0.0, max(r.latency_median for r in rows))
+    y_ticks = nice_ticks(min(r.ap for r in rows) - 2.0, max(r.ap for r in rows))
     images = sorted({r.images for r in rows})
     hosts = sorted({r.host.split(" · ")[0] for r in rows if r.host})
     interleaved = sorted({r.latency_images for r in rows if r.latency_source == "interleaved"})

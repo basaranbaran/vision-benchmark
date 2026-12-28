@@ -36,8 +36,8 @@ def _hits(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
 def chart_svg(rows: list[Row], width: int, height: int) -> str:
     """AP against median latency, one line per family through N, S, M; direct labels."""
     m_left, m_right, m_top, m_bottom = 72, 150, 52, 72
-    x_ticks = nice_ticks(0.0, max(r.latency_median for r in rows) * 1.05)
-    y_ticks = nice_ticks(min(r.ap for r in rows) - 1.5, max(r.ap for r in rows) + 1.5)
+    x_ticks = nice_ticks(0.0, max(r.latency_median for r in rows))
+    y_ticks = nice_ticks(min(r.ap for r in rows) - 1.5, max(r.ap for r in rows))
     x_max, y_min, y_max = x_ticks[-1], y_ticks[0], y_ticks[-1]
 
     def sx(v: float) -> float:
